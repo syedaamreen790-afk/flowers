@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Enchanted Flower Bloom</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styling for atmospheric background and fluid canvas */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #09060e;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-serif-display {
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        /* Glassmorphism UI panel */
+        .glass-panel {
+            background: rgba(18, 14, 28, 0.65);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Theme button active ring */
+        .theme-btn.active {
+            transform: scale(1.15);
+            box-shadow: 0 0 15px var(--glow-color);
+            border-color: #ffffff;
+        }
+
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 0.6; }
+            50% { opacity: 1; }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="relative text-white">
+
+    <!-- Interactive Garden Canvas -->
+    <canvas id="bloomCanvas"></canvas>
+
+    <!-- Header Title & Subtle Instruction -->
+    <header class="absolute top-0 left-0 w-full p-5 sm:p-8 pointer-events-none flex flex-col items-center sm:items-start z-10">
+        <h1 class="font-serif-display text-3xl sm:text-4xl md:text-5xl font-semibold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-rose-200 via-amber-100 to-purple-200 drop-shadow-sm">
+            Nocturne Bloom
+        </h1>
+        <p id="hintText" class="text-xs sm:text-sm text-white/70 mt-1 tracking-wider font-light animate-pulse-soft">
+            Tap or click anywhere to plant a glowing blossom
+        </p>
+    </header>
+
+    <!-- Toast Notification for Feedback -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 glass-panel px-4 py-2 rounded-full text-xs sm:text-sm text-white/90 opacity-0 pointer-events-none transition-opacity duration-300 z-30">
+        Theme updated
+    </div>
+
+    <!-- Bottom Interactive Control Dock -->
+    <div class="fixed bottom-4 sm:bottom-8 left-1/2 -translate-x-1/2 w-[94%] max-w-xl z-20">
+        <div class="glass-panel rounded-3xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
+            
+            <!-- Theme Swatches -->
+            <div class="flex items-center gap-2.5 sm:gap-3" role="group" aria-label="Flower Color Themes">
+                <button onclick="setTheme('rose')" id="btn-rose" title="Rose Pink"
+                    style="--glow-color: rgba(251, 113, 133, 0.8); background: radial-gradient(circle at 30% 30%, #fda4af, #e11d48);"
+                    class="theme-btn active w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/30 transition-all duration-300 cursor-pointer focus:outline-none"></button>
+                
+                <button onclick="setTheme('sunset')" id="btn-sunset" title="Sunset Gold"
+                    style="--glow-color: rgba(251, 191, 36, 0.8); background: radial-gradient(circle at 30% 30%, #fde047, #ea580c);"
+                    class="theme-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/30 transition-all duration-300 cursor-pointer focus:outline-none"></button>
+                
+                <button onclick="setTheme('lavender')" id="btn-lavender" title="Lavender Mist"
+                    style="--glow-color: rgba(192, 132, 252, 0.8); background: radial-gradient(circle at 30% 30%, #e9d5ff, #7e22ce);"
+                    class="theme-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/30 transition-all duration-300 cursor-pointer focus:outline-none"></button>
+                
+                <button onclick="setTheme('lotus')" id="btn-lotus" title="Midnight Lotus"
+                    style="--glow-color: rgba(56, 189, 248, 0.8); background: radial-gradient(circle at 30% 30%, #a5f3fc, #0284c7);"
+                    class="theme-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-white/30 transition-all duration-300 cursor-pointer focus:outline-none"></button>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+                <button id="replayBtn" onclick="replayAllBlooms()"
+                    class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-xs sm:text-sm font-medium text-white transition-all cursor-pointer border border-white/10">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>Replay</span>
+                </button>
+
+                <button id="clearBtn" onclick="clearGarden()"
+                    class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-white/5 hover:bg-rose-500/20 active:scale-95 text-xs sm:text-sm font-medium text-white/80 hover:text-rose-200 transition-all cursor-pointer border border-white/10">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span>Clear</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Enchanted Flower Bloom Application
+         * Renders layered procedural flowers with smooth easing, swaying physics,
+         * glowing stems, and drifting bioluminescent fireflies.
+         */
+
+        const canvas = document.getElementById('bloomCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // Color Palettes for Flower Themes
+        const THEMES = {
+            rose: {
+                name: 'Rose Pink',
+                bgTop: '#140814',
+                bgBottom: '#07040a',
+                outerPetal: ['#be123c', '#f43f5e'],
+                midPetal: ['#fb7185', '#fda4af'],
+                innerPetal: ['#ffe4e6', '#fff1f2'],
+                core: '#fde047',
+                stem: ['#064e3b', '#10b981'],
+                particle: 'rgba(253, 164, 175, 0.85)',
+                glow: 'rgba(244, 63, 94, 0.35)'
+            },
+            sunset: {
+                name: 'Sunset Gold',
+                bgTop: '#170d07',
+                bgBottom: '#090504',
+                outerPetal: ['#c2410c', '#f97316'],
+                midPetal: ['#f59e0b', '#fbbf24'],
+                innerPetal: ['#fef08a', '#fefce8'],
+                core: '#fffbeb',
+                stem: ['#14532d', '#22c55e'],
+                particle: 'rgba(253, 224, 71, 0.85)',
+                glow: 'rgba(245, 158, 11, 0.35)'
+            },
+            lavender: {
+                name: 'Lavender Mist',
+                bgTop: '#10091c',
+                bgBottom: '#06040c',
+                outerPetal: ['#581c87', '#9333ea'],
+                midPetal: ['#a855f7', '#d8b4fe'],
+                innerPetal: ['#f3e8ff', '#faf5ff'],
+                core: '#fef08a',
+                stem: ['#065f46', '#34d399'],
+                particle: 'rgba(216, 180, 254, 0.85)',
+                glow: 'rgba(168, 85, 247, 0.35)'
+            },
+            lotus: {
+                name: 'Midnight Lotus',
+                bgTop: '#06121e',
+                bgBottom: '#03070d',
+                outerPetal: ['#0369a1', '#0ea5e9'],
+                midPetal: ['#38bdf8', '#7dd3fc'],
+                innerPetal: ['#e0f2fe', '#f0f9ff'],
+                core: '#fde047',
+                stem: ['#0f766e', '#2dd4bf'],
+                particle: 'rgba(125, 211, 252, 0.85)',
+                glow: 'rgba(14, 165, 233, 0.35)'
+            }
+        };
+
+        let currentThemeKey = 'rose';
+        let flowers = [];
+        let particles = [];
+        let burstParticles = [];
+        let globalTime = 0;
+        let pointerX = width / 2;
+        let pointerY = height / 2;
+
+        // Smooth easing helpers
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+
+        function easeOutBack(t) {
+            const c1 = 1.70158;
+            const c3 = c1 + 1;
+            return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+        }
+
+        // Resize canvas responsively
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+        });
+
+        // Show subtle notification toast
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.opacity = '1';
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.style.opacity = '0';
+            }, 1800);
+        }
+
+        /**
+         * Ambient Floating Light Particle
+         */
+        class Firefly {
+            constructor(randomY = true) {
+                this.reset(randomY);
+            }
+
+            reset(randomY = false) {
+                this.x = Math.random() * width;
+                this.y = randomY ? Math.random() * height : height + 10;
+                this.size = Math.random() * 2.4 + 0.8;
+                this.speedY = -(Math.random() * 0.45 + 0.15);
+                this.speedX = (Math.random() - 0.5) * 0.3;
+                this.phase = Math.random() * Math.PI * 2;
+                this.twinkleSpeed = Math.random() * 0.04 + 0.015;
+            }
+
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX + Math.sin(globalTime * 0.015 + this.phase) * 0.25;
+                this.phase += this.twinkleSpeed;
+
+                if (this.y < -20 || this.x < -20 || this.x > width + 20) {
+                    this.reset(false);
+                }
+            }
+
+            draw(ctx, theme) {
+                const alpha = (Math.sin(this.phase) + 1) * 0.4 + 0.15;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = theme.particle;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = theme.particle;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Interactive Sparkle Burst when planting a flower
+         */
+        class Sparkle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 2.5 + 0.8;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed - 0.5;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.02 + 0.015;
+                this.size = Math.random() * 2.5 + 1;
+                this.color = color;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vx *= 0.96;
+                this.vy *= 0.96;
+                this.life -= this.decay;
+            }
+
+            draw(ctx) {
+                if (this.life <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * this.life, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        /**
+         * Procedural Blooming Flower Class
+         */
+        class Flower {
+            constructor(x, y, themeKey, scale = 1) {
+                this.targetX = x;
+                this.targetY = y;
+                this.themeKey = themeKey;
+                this.scale = scale * (Math.min(width, height) < 500 ? 0.78 : 1.0);
+                
+                // Stem origin at bottom of screen with organic curve
+                this.baseX = x + (Math.random() - 0.5) * 90;
+                this.baseY = height + 10;
+                this.controlOffsetX = (Math.random() - 0.5) * 80;
+                
+                // Animation progress (0 to 1)
+                this.stemProgress = 0;
+                this.bloomProgress = 0;
+                this.swayPhase = Math.random() * Math.PI * 2;
+                this.swaySpeed = 0.018 + Math.random() * 0.008;
+                this.rotationOffset = Math.random() * Math.PI * 2;
+
+                // Botanical structure
+                this.outerPetals = 8 + Math.floor(Math.random() * 3);
+                this.midPetals = 6 + Math.floor(Math.random() * 2);
+                this.innerPetals = 5;
+                this.hasLeaves = true;
+                this.leafSide = Math.random() > 0.5 ? 1 : -1;
+            }
+
+            replay() {
+                this.stemProgress = 0;
+                this.bloomProgress = 0;
+            }
+
+            update() {
+                // Grow stem first, then unfurl petals gracefully
+                if (this.stemProgress < 1) {
+                    this.stemProgress = Math.min(1, this.stemProgress + 0.022);
+                }
+                if (this.stemProgress > 0.55 && this.bloomProgress < 1) {
+                    this.bloomProgress = Math.min(1, this.bloomProgress + 0.013);
+                }
+                this.swayPhase += this.swaySpeed;
+            }
+
+            drawPetal(ctx, length, width, colorStart, colorEnd, openRatio) {
+                if (openRatio <= 0.01) return;
+
+                const currentLen = length * openRatio;
+                const currentWid = width * (0.3 + 0.7 * openRatio);
+
+                const grad = ctx.createLinearGradient(0, 0, 0, -currentLen);
+                grad.addColorStop(0, colorStart);
+                grad.addColorStop(1, colorEnd);
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                // Left bezier curve of petal
+                ctx.bezierCurveTo(
+                    -currentWid * 0.85, -currentLen * 0.3,
+                    -currentWid * 0.65, -currentLen * 0.85,
+                    0, -currentLen
+                );
+                // Right bezier curve of petal
+                ctx.bezierCurveTo(
+                    currentWid * 0.65, -currentLen * 0.85,
+                    currentWid * 0.85, -currentLen * 0.3,
+                    0, 0
+                );
+                ctx.closePath();
+                ctx.fill();
+
+                // Subtle inner vein highlight
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+                ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                ctx.moveTo(0, -currentLen * 0.12);
+                ctx.lineTo(0, -currentLen * 0.78);
+                ctx.stroke();
+            }
+
+            drawLeaf(ctx, x, y, angle, size, progress) {
+                if (progress <= 0) return;
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(angle);
+                ctx.scale(progress, progress);
+
+                const theme = THEMES[this.themeKey] || THEMES[currentThemeKey];
+                const grad = ctx.createLinearGradient(0, 0, size, -size * 0.3);
+                grad.addColorStop(0, theme.stem[0]);
+                grad.addColorStop(1, theme.stem[1]);
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(size * 0.5, -size * 0.45, size, 0);
+                ctx.quadraticCurveTo(size * 0.5, size * 0.35, 0, 0);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            draw(ctx) {
+                const theme = THEMES[this.themeKey] || THEMES[currentThemeKey];
+                const easedStem = easeOutCubic(this.stemProgress);
+
+                // Gentle wind + subtle pointer interaction sway
+                const pointerInfluence = ((pointerX - this.targetX) / width) * 14;
+                const swayX = Math.sin(this.swayPhase) * 12 * easedStem + pointerInfluence * easedStem;
+                const swayY = Math.cos(this.swayPhase * 0.8) * 3 * easedStem;
+
+                const headX = this.baseX + (this.targetX - this.baseX) * easedStem + swayX;
+                const headY = this.baseY + (this.targetY - this.baseY) * easedStem + swayY;
+
+                const ctrlX = (this.baseX + headX) / 2 + this.controlOffsetX * easedStem + swayX * 0.5;
+                const ctrlY = (this.baseY + headY) / 2;
+
+                // 1. Draw Stem
+                ctx.save();
+                const stemGrad = ctx.createLinearGradient(this.baseX, this.baseY, headX, headY);
+                stemGrad.addColorStop(0, theme.stem[0]);
+                stemGrad.addColorStop(1, theme.stem[1]);
+
+                ctx.strokeStyle = stemGrad;
+                ctx.lineWidth = 3.2 * this.scale;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(this.baseX, this.baseY);
+                ctx.quadraticCurveTo(ctrlX, ctrlY, headX, headY);
+                ctx.stroke();
+
+                // 2. Draw Leaves along stem
+                if (this.stemProgress > 0.35) {
+                    const leafProg = easeOutBack(Math.min(1, (this.stemProgress - 0.35) / 0.5));
+                    // Quadratic bezier midpoint t = 0.55
+                    const t = 0.55;
+                    const lx = (1 - t) * (1 - t) * this.baseX + 2 * (1 - t) * t * ctrlX + t * t * headX;
+                    const ly = (1 - t) * (1 - t) * this.baseY + 2 * (1 - t) * t * ctrlY + t * t * headY;
+
+                    this.drawLeaf(ctx, lx, ly, -0.55 * this.leafSide + Math.sin(this.swayPhase) * 0.08, 42 * this.scale, leafProg);
+                    if (this.stemProgress > 0.55) {
+                        const leafProg2 = easeOutBack(Math.min(1, (this.stemProgress - 0.55) / 0.45));
+                        const t2 = 0.75;
+                        const lx2 = (1 - t2) * (1 - t2) * this.baseX + 2 * (1 - t2) * t2 * ctrlX + t2 * t2 * headX;
+                        const ly2 = (1 - t2) * (1 - t2) * this.baseY + 2 * (1 - t2) * t2 * ctrlY + t2 * t2 * headY;
+                        this.drawLeaf(ctx, lx2, ly2, Math.PI + 0.55 * this.leafSide + Math.sin(this.swayPhase) * 0.08, 32 * this.scale, leafProg2);
+                    }
+                }
+                ctx.restore();
+
+                // 3. Draw Blooming Flower Head
+                if (this.bloomProgress <= 0.005) return;
+
+                ctx.save();
+                ctx.translate(headX, headY);
+                // Subtle breathing rotation
+                const headTilt = Math.sin(this.swayPhase) * 0.08;
+                ctx.rotate(headTilt);
+
+                // Ambient Aura Glow behind flower
+                const glowRadius = 85 * this.scale * easeOutCubic(this.bloomProgress);
+                const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, glowRadius);
+                aura.addColorStop(0, theme.glow);
+                aura.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Staggered layer easing for realistic unfolding
+                const outerEase = easeOutBack(Math.min(1, this.bloomProgress * 1.25));
+                const midEase = easeOutBack(Math.max(0, Math.min(1, (this.bloomProgress - 0.15) * 1.25)));
+                const innerEase = easeOutBack(Math.max(0, Math.min(1, (this.bloomProgress - 0.3) * 1.4)));
+
+                // Outer Layer Petals
+                for (let i = 0; i < this.outerPetals; i++) {
+                    ctx.save();
+                    const angle = (i / this.outerPetals) * Math.PI * 2 + this.rotationOffset;
+                    ctx.rotate(angle);
+                    this.drawPetal(
+                        ctx,
+                        66 * this.scale,
+                        34 * this.scale,
+                        theme.outerPetal[0],
+                        theme.outerPetal[1],
+                        outerEase
+                    );
+                    ctx.restore();
+                }
+
+                // Middle Layer Petals
+                for (let i = 0; i < this.midPetals; i++) {
+                    ctx.save();
+                    const angle = (i / this.midPetals) * Math.PI * 2 + this.rotationOffset + 0.35;
+                    ctx.rotate(angle);
+                    this.drawPetal(
+                        ctx,
+                        48 * this.scale,
+                        26 * this.scale,
+                        theme.midPetal[0],
+                        theme.midPetal[1],
+                        midEase
+                    );
+                    ctx.restore();
+                }
+
+                // Inner Layer Petals
+                for (let i = 0; i < this.innerPetals; i++) {
+                    ctx.save();
+                    const angle = (i / this.innerPetals) * Math.PI * 2 + this.rotationOffset + 0.7;
+                    ctx.rotate(angle);
+                    this.drawPetal(
+                        ctx,
+                        30 * this.scale,
+                        18 * this.scale,
+                        theme.innerPetal[0],
+                        theme.innerPetal[1],
+                        innerEase
+                    );
+                    ctx.restore();
+                }
+
+                // Glowing Golden Stamen Core
+                if (innerEase > 0.1) {
+                    const coreRadius = 9 * this.scale * innerEase;
+                    ctx.save();
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = theme.core;
+                    ctx.fillStyle = theme.core;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, coreRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Tiny pollen dots around center
+                    const dots = 8;
+                    for (let d = 0; d < dots; d++) {
+                        const dAngle = (d / dots) * Math.PI * 2 + globalTime * 0.01;
+                        const dist = coreRadius * 1.45;
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(dAngle) * dist, Math.sin(dAngle) * dist, 1.6 * this.scale, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // Plant a new flower at (x, y)
+        function spawnFlower(x, y, scale = null) {
+            // Keep max flowers reasonable for 60fps performance
+            if (flowers.length >= 28) {
+                flowers.shift();
+            }
+            const randomScale = scale || (0.8 + Math.random() * 0.45);
+            const flower = new Flower(x, y, currentThemeKey, randomScale);
+            flowers.push(flower);
+
+            // Spawn celebratory light sparkles
+            const theme = THEMES[currentThemeKey];
+            for (let i = 0; i < 14; i++) {
+                burstParticles.push(new Sparkle(x, y, theme.particle));
+            }
+        }
+
+        // Switch color theme
+        function setTheme(themeKey) {
+            if (!THEMES[themeKey]) return;
+            currentThemeKey = themeKey;
+
+            // Update active button state
+            document.querySelectorAll('.theme-btn').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = document.getElementById(`btn-${themeKey}`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            // Update existing flowers smoothly to new theme
+            flowers.forEach(f => {
+                f.themeKey = themeKey;
+            });
+
+            showToast(`Theme: ${THEMES[themeKey].name}`);
+        }
+
+        // Replay bloom animation for all flowers
+        function replayAllBlooms() {
+            if (flowers.length === 0) {
+                seedInitialGarden();
+                return;
+            }
+            flowers.forEach(flower => flower.replay());
+            showToast('Replaying bloom...');
+        }
+
+        // Clear all flowers and plant one central hero bloom
+        function clearGarden() {
+            flowers = [];
+            burstParticles = [];
+            showToast('Garden cleared — tap anywhere to plant');
+        }
+
+        // Seed an aesthetically arranged trio of flowers on initial load
+        function seedInitialGarden() {
+            flowers = [];
+            const centerX = width / 2;
+            const centerY = height * 0.46;
+            const spread = Math.min(width * 0.24, 150);
+
+            spawnFlower(centerX - spread, centerY + 35, 0.85);
+            spawnFlower(centerX + spread, centerY + 25, 0.9);
+            spawnFlower(centerX, centerY - 25, 1.15);
+        }
+
+        // Handle Canvas Clicks and Taps
+        function handlePointerDown(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            // Prevent planting directly under the bottom control bar
+            if (y > height - 105) return;
+
+            pointerX = x;
+            pointerY = y;
+            spawnFlower(x, y);
+        }
+
+        function handlePointerMove(e) {
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            pointerX = clientX;
+            pointerY = clientY;
+        }
+
+        canvas.addEventListener('pointerdown', handlePointerDown);
+        window.addEventListener('pointermove', handlePointerMove, { passive: true });
+
+        // Main Animation Loop
+        function animate() {
+            globalTime++;
+            const theme = THEMES[currentThemeKey];
+
+            // Draw Atmospheric Radial Backdrop
+            const bgGrad = ctx.createRadialGradient(
+                width * 0.5, height * 0.4, 20,
+                width * 0.5, height * 0.5, Math.max(width, height) * 0.85
+            );
+            bgGrad.addColorStop(0, theme.bgTop);
+            bgGrad.addColorStop(1, theme.bgBottom);
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Update & Draw Ambient Fireflies
+            particles.forEach(p => {
+                p.update();
+                p.draw(ctx, theme);
+            });
+
+            // Sort flowers by targetY so lower flowers naturally overlap higher ones
+            const sortedFlowers = [...flowers].sort((a, b) => a.targetY - b.targetY);
+            sortedFlowers.forEach(flower => {
+                flower.update();
+                flower.draw(ctx);
+            });
+
+            // Update & Draw Sparkle Bursts
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+                const sp = burstParticles[i];
+                sp.update();
+                sp.draw(ctx);
+                if (sp.life <= 0) {
+                    burstParticles.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Initialize on Window Load
+        window.onload = function () {
+            resizeCanvas();
+
+            // Populate ambient fireflies
+            const particleCount = width < 600 ? 35 : 65;
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Firefly(true));
+            }
+
+            seedInitialGarden();
+            animate();
+        };
+    </script>
+</body>
+</html>
